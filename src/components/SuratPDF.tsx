@@ -40,9 +40,10 @@ interface SuratPDFProps {
   dataKlinis: any;
   suratId: string;
   nomorSuratFull: string;
+  doctorDetails?: { nama: string; nip: string; sip: string };
 }
 
-export const SuratPDF = ({ suratType, patient, dataKlinis, suratId, nomorSuratFull }: SuratPDFProps) => {
+export const SuratPDF = ({ suratType, patient, dataKlinis, suratId, nomorSuratFull, doctorDetails }: SuratPDFProps) => {
   const verifyUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/verify/${suratId}`;
   const qrCodeImg = getQrCodeUrl(verifyUrl);
 
@@ -67,6 +68,34 @@ export const SuratPDF = ({ suratType, patient, dataKlinis, suratId, nomorSuratFu
   const birthYear = parseYear(patient.tanggal_lahir);
   const calculatedAge = birthYear ? `${new Date().getFullYear() - birthYear} tahun` : '-';
 
+  let instansi = {
+    nama: 'PUSKESMAS KALITENGAH',
+    alamat: 'Jl. Mahkota No. 100 Desa Dibee Kalitengah Lamongan 62255',
+    telepon: '0322-391971',
+    email: 'puskes.kalitengah@gmail.com',
+    website: 'https://lamongankab.go.id/puskesmas-kalitengah',
+    logo: null as string | null
+  };
+
+  if (typeof window !== 'undefined') {
+    try {
+      const saved = localStorage.getItem('app_instansi');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.nama) instansi.nama = parsed.nama;
+        if (parsed.alamat) instansi.alamat = parsed.alamat;
+        if (parsed.telepon) instansi.telepon = parsed.telepon;
+        if (parsed.email) instansi.email = parsed.email;
+        if (parsed.website) instansi.website = parsed.website;
+        if (parsed.logo) instansi.logo = parsed.logo;
+      }
+    } catch(e) {}
+  }
+
+  const docNama = doctorDetails?.nama || 'dr. R.M. Ustadho';
+  const docNip = doctorDetails?.nip || '19820506 201412 1 001';
+  const docSip = doctorDetails?.sip || 'SIP-DU1028/SIP.DU/413.111/V/2022';
+
   return (
     <Document>
       <Page size="A4" style={pageStyle}>
@@ -74,16 +103,20 @@ export const SuratPDF = ({ suratType, patient, dataKlinis, suratId, nomorSuratFu
         <View style={styles.header}>
           {/* Logo Kiri */}
           <View style={{ width: 100, height: 100, justifyContent: 'center', alignItems: 'center' }}>
-            <Image src={logoPemkab} style={{ width: 95, height: 95, objectFit: 'contain' }} />
+            {instansi.logo ? (
+              <Image src={instansi.logo} style={{ width: 95, height: 95, objectFit: 'contain' }} />
+            ) : (
+              <Image src={logoPemkab} style={{ width: 95, height: 95, objectFit: 'contain' }} />
+            )}
           </View>
           
           <View style={styles.headerTextContainer}>
             <Text style={styles.headerTitle}>PEMERINTAH KABUPATEN LAMONGAN</Text>
             <Text style={styles.headerTitle}>DINAS KESEHATAN</Text>
-            <Text style={styles.headerSubtitle}>PUSKESMAS KALITENGAH</Text>
-            <Text style={styles.headerAddress}>Jl. Mahkota No. 100 Desa Dibee Kalitengah Lamongan 62255</Text>
-            <Text style={styles.headerAddress}>Telp. 0322-391971 Email: puskes.kalitengah@gmail.com</Text>
-            <Text style={styles.headerAddress}>Web : https://lamongankab.go.id/puskesmas-kalitengah</Text>
+            <Text style={styles.headerSubtitle}>{instansi.nama.toUpperCase()}</Text>
+            <Text style={styles.headerAddress}>{instansi.alamat}</Text>
+            <Text style={styles.headerAddress}>Telp. {instansi.telepon} Email: {instansi.email}</Text>
+            <Text style={styles.headerAddress}>Web : {instansi.website}</Text>
           </View>
 
           {/* Logo Kanan */}
@@ -367,9 +400,9 @@ export const SuratPDF = ({ suratType, patient, dataKlinis, suratId, nomorSuratFu
             <View style={styles.signatureBlock}>
               <Text>Kalitengah, {new Date().toLocaleDateString('id-ID', {day: '2-digit', month: 'long', year: 'numeric'})}</Text>
               <Text>{suratType === 'SKV' ? 'Kepala Puskesmas Kalitengah' : 'Dokter Pemeriksa,'}</Text>
-              <Text style={{ ...styles.signatureName, marginTop: suratType === 'SKV' ? 40 : 60 }}>dr. R.M. Ustadho</Text>
-              <Text style={styles.signatureNip}>NIP. 19820506 201412 1 001</Text>
-              <Text style={{ marginTop: 2 }}>No SIP-DU1028/SIP.DU/413.111/V/2022</Text>
+              <Text style={{ ...styles.signatureName, marginTop: suratType === 'SKV' ? 40 : 60 }}>{docNama}</Text>
+              <Text style={styles.signatureNip}>NIP. {docNip}</Text>
+              <Text style={{ marginTop: 2 }}>{docSip.startsWith('SIP') ? `No ${docSip}` : docSip}</Text>
             </View>
           </View>
         </View>

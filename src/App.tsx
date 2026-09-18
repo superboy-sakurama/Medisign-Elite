@@ -5,6 +5,7 @@ import Dashboard from './pages/Dashboard';
 import Surat from './pages/Surat';
 import Verify from './pages/Verify';
 import History from './pages/History';
+import Settings from './pages/Settings';
 import AppLayout from './components/AppLayout';
 
 export default function App() {
@@ -17,6 +18,7 @@ export default function App() {
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/surat/:jenis_surat" element={<Surat />} />
           <Route path="/history" element={<History />} />
+          <Route path="/settings/*" element={<Settings />} />
         </Route>
         <Route path="/verify/:id" element={<Verify />} />
       </Routes>

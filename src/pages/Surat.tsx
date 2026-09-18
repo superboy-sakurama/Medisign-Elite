@@ -93,6 +93,11 @@ export default function FormSurat() {
 
   const [suratHistory, setSuratHistory] = useState<any[]>([]);
   const [editingSuratId, setEditingSuratId] = useState<string | null>(null);
+  
+  // Dokter state
+  const [doctors, setDoctors] = useState<any[]>([]);
+  const [selectedDoctorId, setSelectedDoctorId] = useState<string>('');
+  const [doctorDetails, setDoctorDetails] = useState({ nama: '', nip: '', sip: '' });
 
   useEffect(() => {
     async function loadEditData() {
@@ -141,6 +146,40 @@ export default function FormSurat() {
     }
     fetchHistory();
   }, [patient?.id, currentSuratType]);
+
+  useEffect(() => {
+    async function fetchDoctors() {
+      try {
+        const { data, error } = await supabase.from('tenaga_medis').select('*');
+        if (!error && data) {
+          const inactiveIds = JSON.parse(localStorage.getItem('app_medis_inactive') || '[]');
+          const activeDoctors = data.filter(d => !inactiveIds.includes(d.id));
+          setDoctors(activeDoctors);
+          
+          // Pre-select if there's only one, or default
+          if (activeDoctors.length > 0 && !selectedDoctorId) {
+             const defaultDoc = activeDoctors[0];
+             setSelectedDoctorId(defaultDoc.id);
+             setDoctorDetails({ nama: defaultDoc.nama_lengkap, nip: defaultDoc.nip, sip: defaultDoc.no_sip });
+          }
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+    fetchDoctors();
+  }, []);
+
+  const handleDoctorChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const id = e.target.value;
+    setSelectedDoctorId(id);
+    const doc = doctors.find(d => d.id === id);
+    if (doc) {
+      setDoctorDetails({ nama: doc.nama_lengkap, nip: doc.nip, sip: doc.no_sip });
+    } else {
+      setDoctorDetails({ nama: '', nip: '', sip: '' });
+    }
+  };
 
   const renderDiagnosticForm = () => {
     switch (currentSuratType) {
@@ -447,16 +486,9 @@ export default function FormSurat() {
            jenis_surat: currentSuratType.toUpperCase(), 
            pasien_id: patientId, 
            data_klinis: dataKlinis, 
-           nomor_surat: finalNomorSurat
-           // We do not have login sessions hooked up fully to get tenaga_medis id,
-           // for now we lookup dr. R.M. Ustadho if possible, or null
+           nomor_surat: finalNomorSurat,
+           dokter_pemeriksa_id: selectedDoctorId || null
         };
-  
-        // Try looking up the doctor
-        const { data: drData } = await supabase.from('tenaga_medis').select('id').ilike('nama_lengkap', '%Ustadho%').maybeSingle();
-        if (drData) {
-          (suratData as any).dokter_pemeriksa_id = drData.id;
-        }
   
         const { data, error } = await supabase.from('surat_keterangan').insert(suratData).select().single();
         sData = data;
@@ -469,7 +501,7 @@ export default function FormSurat() {
       }
 
       // 4. Generate PDF internally for printing
-      const doc = <SuratPDF suratType={currentSuratType} patient={{...patient, id: patientId}} dataKlinis={dataKlinis} suratId={sData.id} nomorSuratFull={finalNomorSurat} />;
+      const doc = <SuratPDF suratType={currentSuratType} patient={{...patient, id: patientId}} dataKlinis={dataKlinis} suratId={sData.id} nomorSuratFull={finalNomorSurat} doctorDetails={doctorDetails} />;
       const blob = await pdf(doc).toBlob();
       
       setGeneratedPdfBlob(blob);
@@ -544,7 +576,12 @@ export default function FormSurat() {
                        <button 
                          onClick={async () => {
                            try {
-                             const doc = <SuratPDF suratType={currentSuratType} patient={{...patient, id: patient?.id}} dataKlinis={riwayat.data_klinis} suratId={riwayat.id} nomorSuratFull={riwayat.nomor_surat} />;
+                             let histDoc = { nama: 'dr. R.M. Ustadho', nip: '198205062014121001', sip: 'SIP-DU1028/SIP.DU/413.111/V/2022' };
+                             if (riwayat.dokter_pemeriksa_id) {
+                               const match = doctors.find(d => d.id === riwayat.dokter_pemeriksa_id);
+                               if (match) histDoc = { nama: match.nama_lengkap, nip: match.nip, sip: match.no_sip };
+                             }
+                             const doc = <SuratPDF suratType={currentSuratType} patient={{...patient, id: patient?.id}} dataKlinis={riwayat.data_klinis} suratId={riwayat.id} nomorSuratFull={riwayat.nomor_surat} doctorDetails={histDoc} />;
                              const blob = await pdf(doc).toBlob();
                              window.open(URL.createObjectURL(blob), '_blank');
                            } catch (err) {
@@ -630,6 +667,34 @@ export default function FormSurat() {
           {/* Clinical Data Form */}
           <Card className="bg-white border-slate-200 shadow-sm rounded-xl">
             <CardHeader className="border-b border-slate-100 pb-4">
+              <CardTitle className="text-sm font-bold text-slate-800">Petugas Pemeriksa</CardTitle>
+            </CardHeader>
+            <CardContent className="pt-6 border-b border-slate-100">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-xs font-bold text-slate-600 uppercase">Pilih Dokter</Label>
+                  <select 
+                    className="flex h-10 w-full rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                    value={selectedDoctorId}
+                    onChange={handleDoctorChange}
+                  >
+                    <option value="">-- Pilih Dokter Pemeriksa --</option>
+                    {doctors.map(d => (
+                      <option key={d.id} value={d.id}>{d.nama_lengkap}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-xs font-bold text-slate-600 uppercase">NIP / NIK</Label>
+                  <Input value={doctorDetails.nip || '-'} readOnly className="bg-slate-50 border-slate-300" />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-xs font-bold text-slate-600 uppercase">No. SIP</Label>
+                  <Input value={doctorDetails.sip || '-'} readOnly className="bg-slate-50 border-slate-300" />
+                </div>
+              </div>
+            </CardContent>
+            <CardHeader className="border-b border-slate-100 pb-4 mt-2">
               <CardTitle className="text-sm font-bold text-slate-800">Data Klinis & Pemeriksaan</CardTitle>
             </CardHeader>
             <CardContent className="pt-6">
